@@ -1,0 +1,35 @@
+name: kasir_retail_flutter
+description: Aplikasi Kasir Retail Offline-First berbasis Flutter (SQLite, Barcode Scanner Native, Bluetooth ESC/POS, Google Drive appDataFolder Backup).
+publish_to: "none"
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_riverpod: ^2.6.1
+  sqflite: ^2.4.1
+  path: ^1.9.0
+  path_provider: ^2.1.5
+  mobile_scanner: ^6.0.6
+  barcode: ^2.2.8
+  pdf: ^3.11.2
+  printing: ^5.13.4
+  print_bluetooth_thermal: ^1.1.6
+  esc_pos_utils_plus: ^2.0.4
+  google_sign_in: ^6.2.2
+  http: ^1.2.2
+  url_launcher: ^6.3.1
+  share_plus: ^10.1.4
+  file_picker: ^8.1.7
+  intl: ^0.19.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
