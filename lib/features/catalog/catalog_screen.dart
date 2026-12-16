@@ -4,8 +4,10 @@ import '../../core/db/app_database.dart';
 import '../../core/engine/pos_calculator.dart';
 import '../../core/models/models.dart';
 import '../../core/providers/app_providers.dart';
+import '../../core/services/barcode_lookup_service.dart';
 import '../../core/services/printer_service.dart';
 import '../pos/barcode_scanner_widget.dart';
+import 'rapid_scan_screen.dart';
 
 class CatalogScreen extends ConsumerStatefulWidget {
   const CatalogScreen({super.key});
@@ -178,7 +180,19 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
                               icon: const Icon(Icons.qr_code_scanner),
                               onPressed: () => showBarcodeScannerModal(
                                 ctx,
-                                onCodeDetected: (code) => barcodeCtrl.text = code,
+                                onCodeDetected: (code) {
+                                  barcodeCtrl.text = code;
+                                  if (nameCtrl.text.trim().isEmpty) {
+                                    BarcodeLookupService.lookup(code).then((found) {
+                                      if (ctx.mounted &&
+                                          found != null &&
+                                          found.isNotEmpty &&
+                                          nameCtrl.text.trim().isEmpty) {
+                                        nameCtrl.text = found;
+                                      }
+                                    });
+                                  }
+                                },
                               ),
                             ),
                           ),
@@ -439,20 +453,29 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
         padding: const EdgeInsets.all(12),
         child: Column(
           children: [
+            TextField(
+              decoration: const InputDecoration(
+                prefixIcon: Icon(Icons.search),
+                hintText: 'Cari nama produk atau barcode...',
+              ),
+              onChanged: (v) => setState(() => _search = v),
+            ),
+            const SizedBox(height: 8),
             Row(
               children: [
                 Expanded(
-                  child: TextField(
-                    decoration: const InputDecoration(
-                      prefixIcon: Icon(Icons.search),
-                      hintText: 'Cari nama produk atau barcode...',
+                  child: FilledButton.tonalIcon(
+                    style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(builder: (_) => const RapidScanScreen()),
                     ),
-                    onChanged: (v) => setState(() => _search = v),
+                    icon: const Icon(Icons.qr_code_scanner, size: 18),
+                    label: const Text('Scan Massal'),
                   ),
                 ),
                 const SizedBox(width: 8),
                 OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
                   onPressed: () => _openAddCategoryDialog(categories.length + 1),
                   icon: const Icon(Icons.create_new_folder_outlined, size: 18),
                   label: const Text('Kategori'),

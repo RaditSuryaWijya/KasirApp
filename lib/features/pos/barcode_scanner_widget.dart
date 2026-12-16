@@ -4,12 +4,16 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 
 class BarcodeScannerPanel extends StatefulWidget {
   final bool docked;
+  final bool paused;
+  final String? hintText;
   final VoidCallback onClose;
   final void Function(String code) onCodeDetected;
 
   const BarcodeScannerPanel({
     super.key,
     required this.docked,
+    this.paused = false,
+    this.hintText,
     required this.onClose,
     required this.onCodeDetected,
   });
@@ -48,6 +52,7 @@ class _BarcodeScannerPanelState extends State<BarcodeScannerPanel> {
   }
 
   void _handleDetect(BarcodeCapture capture) {
+    if (widget.paused) return;
     final now = DateTime.now().millisecondsSinceEpoch;
     for (final barcode in capture.barcodes) {
       final raw = barcode.rawValue?.trim();
@@ -158,7 +163,10 @@ class _BarcodeScannerPanelState extends State<BarcodeScannerPanel> {
                       width: 240,
                       height: 120,
                       decoration: BoxDecoration(
-                        border: Border.all(color: const Color(0xFF10B981), width: 2.5),
+                        border: Border.all(
+                          color: widget.paused ? Colors.white38 : const Color(0xFF10B981),
+                          width: 2.5,
+                        ),
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
@@ -166,11 +174,14 @@ class _BarcodeScannerPanelState extends State<BarcodeScannerPanel> {
                 ],
               ),
             ),
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 8),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
               child: Text(
-                'Silakan scan barcode produk',
-                style: TextStyle(color: Colors.white70, fontSize: 12),
+                widget.hintText ??
+                    (widget.paused
+                        ? 'Scanner dijeda — lengkapi data produk'
+                        : 'Silakan scan barcode produk'),
+                style: const TextStyle(color: Colors.white70, fontSize: 12),
               ),
             ),
           ],
