@@ -35,7 +35,10 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   void _snack(String msg, {Color? color}) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg), backgroundColor: color ?? const Color(0xFF0F172A)),
+      SnackBar(
+        content: Text(msg.replaceFirst('Exception: ', '')),
+        backgroundColor: color ?? const Color(0xFF0F172A),
+      ),
     );
   }
 
@@ -216,7 +219,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                       );
                     },
                     icon: const Icon(Icons.lock),
-                    label: const Text('Tutup & Rekonsiliasi Shift'),
+                    label: const Text('Tutup Shift'),
                   ),
                 ],
                 if (shifts.where((s) => s.status == 'closed').isNotEmpty) ...[
@@ -226,8 +229,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                   ...shifts.where((s) => s.status == 'closed').take(3).map((s) => Padding(
                         padding: const EdgeInsets.only(top: 4),
                         child: Text(
-                          '${s.cashierName} • Ekspektasi ${formatRupiah(s.expectedCash ?? 0, symbol: sym)} • '
-                          'Aktual ${formatRupiah(s.actualCash ?? 0, symbol: sym)} • '
+                          '${s.cashierName} • Seharusnya ${formatRupiah(s.expectedCash ?? 0, symbol: sym)} • '
+                          'Dihitung ${formatRupiah(s.actualCash ?? 0, symbol: sym)} • '
                           'Selisih ${formatRupiah(s.variance ?? 0, symbol: sym)}',
                           style: const TextStyle(fontSize: 11, color: Colors.black54),
                         ),
@@ -256,7 +259,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             ),
             const SizedBox(width: 8),
             IconButton.outlined(
-              tooltip: 'Export CSV',
+              tooltip: 'Ekspor Laporan',
               icon: const Icon(Icons.download),
               onPressed: () async {
                 try {
@@ -425,14 +428,14 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                   if (!isVoid)
                     IconButton(
                       icon: const Icon(Icons.cancel_outlined, size: 20, color: Colors.red),
-                      tooltip: 'Void & Kembalikan Stok',
+                      tooltip: 'Batalkan Transaksi',
                       onPressed: () async {
                         final confirm = await showDialog<bool>(
                           context: context,
                           builder: (ctx) => AlertDialog(
                             title: Text('Batalkan ${tx.invoiceNo}?'),
                             content: const Text(
-                                'Transaksi akan ditandai VOID dan stok barang akan dikembalikan otomatis.'),
+                                'Transaksi akan dibatalkan dan stok barang akan dikembalikan otomatis.'),
                             actions: [
                               TextButton(
                                   onPressed: () => Navigator.pop(ctx, false),
@@ -440,14 +443,14 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                               FilledButton(
                                   style: FilledButton.styleFrom(backgroundColor: Colors.red),
                                   onPressed: () => Navigator.pop(ctx, true),
-                                  child: const Text('Void & Restok')),
+                                  child: const Text('Batalkan & Kembalikan Stok')),
                             ],
                           ),
                         );
                         if (confirm == true) {
                           await AppDatabase.instance.voidTransaction(tx, restoreStock: true);
                           invalidateDb(ref);
-                          _snack('${tx.invoiceNo} di-void & stok dikembalikan.');
+                          _snack('${tx.invoiceNo} dibatalkan & stok dikembalikan.');
                         }
                       },
                     ),

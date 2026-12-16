@@ -129,7 +129,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
             children: [
               Text(product.name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
               const SizedBox(height: 4),
-              const Text('Pilih varian (stok real-time):', style: TextStyle(color: Colors.black54)),
+              const Text('Pilih varian:', style: TextStyle(color: Colors.black54)),
               const SizedBox(height: 12),
               Wrap(
                 spacing: 8,
@@ -211,7 +211,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Item Kustom / Harga Bebas'),
+        title: const Text('Tambah Barang Manual'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -519,7 +519,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                           });
                         },
                         icon: const Icon(Icons.add),
-                        label: const Text('Split Payment (Gabung 2 Metode)'),
+                        label: const Text('Gabung Metode Bayar'),
                       ),
                     const SizedBox(height: 12),
                     FilledButton.icon(
@@ -635,11 +635,11 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                             await PrinterService.printThermalReceipt(tx, settings);
                             _showSnack('Struk terkirim ke printer Bluetooth!', color: const Color(0xFF059669));
                           } catch (e) {
-                            _showSnack(e.toString(), color: Colors.red.shade700);
+                            _showSnack(e.toString().replaceFirst('Exception: ', ''), color: Colors.red.shade700);
                           }
                         },
                         icon: const Icon(Icons.print),
-                        label: Text('Cetak ${settings.receiptWidth}'),
+                        label: const Text('Cetak Struk'),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -687,7 +687,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
             TextButton.icon(
               onPressed: _showCustomItemDialog,
               icon: const Icon(Icons.add_circle_outline, size: 18),
-              label: const Text('Kustom'),
+              label: const Text('Manual'),
             ),
             if (cart.items.isNotEmpty)
               IconButton(
@@ -879,7 +879,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                 controller: _searchCtrl,
                 decoration: InputDecoration(
                   prefixIcon: const Icon(Icons.search),
-                  hintText: 'Cari nama, SKU, barcode / scan HID...',
+                  hintText: 'Cari nama produk atau barcode...',
                   suffixIcon: _searchCtrl.text.isNotEmpty
                       ? IconButton(
                           icon: const Icon(Icons.clear),
@@ -901,18 +901,8 @@ class _PosScreenState extends ConsumerState<PosScreen> {
             const SizedBox(width: 6),
             IconButton.filled(
               style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
-              icon: const Icon(Icons.qr_code_scanner),
-              tooltip: 'Scan Pop-up',
-              onPressed: () => showBarcodeScannerModal(
-                context,
-                onCodeDetected: (code) => _handleBarcodeInput(code, products, variants, settings),
-              ),
-            ),
-            const SizedBox(width: 4),
-            IconButton.outlined(
-              style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
-              icon: Icon(_dockedScanner ? Icons.videocam_off : Icons.dock),
-              tooltip: 'Mode Scan Kontinu (Dock Atas)',
+              icon: Icon(_dockedScanner ? Icons.videocam_off : Icons.qr_code_scanner),
+              tooltip: 'Scan Barcode',
               onPressed: () => setState(() => _dockedScanner = !_dockedScanner),
             ),
             const SizedBox(width: 4),
@@ -967,7 +957,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
         Expanded(
           child: filtered.isEmpty
               ? const Center(
-                  child: Text('Belum ada produk. Tambah di Katalog atau muat Data Demo di Pengaturan.'),
+                  child: Text('Belum ada produk. Tambah di Katalog atau muat Data Contoh di Setelan.'),
                 )
               : GridView.builder(
                   padding: EdgeInsets.only(bottom: isTablet ? 12 : 88),
@@ -1052,7 +1042,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                                     borderRadius: BorderRadius.circular(6),
                                   ),
                                   child: Text(
-                                    p.hasVariants ? 'Var • ${p.stockQty}' : 'Stok ${p.stockQty}',
+                                    p.hasVariants ? 'Varian • ${p.stockQty}' : 'Stok ${p.stockQty}',
                                     style: TextStyle(
                                       fontSize: 10,
                                       fontWeight: FontWeight.bold,
@@ -1161,7 +1151,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                   ),
                   const Row(
                     children: [
-                      Text('Checkout',
+                      Text('Bayar',
                           style: TextStyle(
                               color: Color(0xFF6EE7B7), fontWeight: FontWeight.bold)),
                       Icon(Icons.keyboard_arrow_up, color: Color(0xFF6EE7B7)),

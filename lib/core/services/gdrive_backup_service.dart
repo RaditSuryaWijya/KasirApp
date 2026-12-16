@@ -122,7 +122,7 @@ class GDriveBackupService {
       headers: headers,
     );
     if (res.statusCode < 200 || res.statusCode >= 300) {
-      throw Exception('Gagal mengunduh snapshot (${res.statusCode}).');
+      throw Exception('Gagal mengunduh cadangan (${res.statusCode}).');
     }
     String rawJson;
     try {
@@ -140,7 +140,7 @@ class GDriveBackupService {
     final stamp = DateTime.now().toIso8601String().substring(0, 19).replaceAll(RegExp(r'[:T]'), '-');
     final file = File(p.join(dir.path, 'kasir-retail-backup-$stamp.json'));
     await file.writeAsString(jsonStr, flush: true);
-    await Share.shareXFiles([XFile(file.path)], text: 'Backup Lokal KasirRetail POS');
+    await Share.shareXFiles([XFile(file.path)], text: 'Cadangan Data KasirRetail');
   }
 
   Future<bool> importLocalJsonBackup() async {

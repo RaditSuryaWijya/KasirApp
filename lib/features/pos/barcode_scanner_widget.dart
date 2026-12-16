@@ -20,6 +20,7 @@ class BarcodeScannerPanel extends StatefulWidget {
 
 class _BarcodeScannerPanelState extends State<BarcodeScannerPanel> {
   static const _debounceMs = 1500;
+  static const _feedbackChannel = MethodChannel('com.kasirlokal.retail/feedback');
   final Map<String, int> _lastScannedAt = {};
   late final MobileScannerController _controller;
   bool _torchOn = false;
@@ -55,12 +56,18 @@ class _BarcodeScannerPanelState extends State<BarcodeScannerPanel> {
       if (now - prev < _debounceMs) continue;
       _lastScannedAt[raw] = now;
 
-      HapticFeedback.mediumImpact();
-      SystemSound.play(SystemSoundType.click);
+      _triggerFeedback();
       setState(() => _lastCode = raw);
       widget.onCodeDetected(raw);
       break;
     }
+  }
+
+  void _triggerFeedback() {
+    _feedbackChannel.invokeMethod<void>('scanFeedback').catchError((_) {
+      HapticFeedback.heavyImpact();
+      SystemSound.play(SystemSoundType.click);
+    });
   }
 
   @override
@@ -80,10 +87,10 @@ class _BarcodeScannerPanelState extends State<BarcodeScannerPanel> {
                 children: [
                   const Icon(Icons.qr_code_scanner, color: Color(0xFF34D399), size: 18),
                   const SizedBox(width: 8),
-                  Expanded(
+                  const Expanded(
                     child: Text(
-                      widget.docked ? 'Mode Scan Kontinu' : 'Pindai Barcode Produk',
-                      style: const TextStyle(
+                      'Scan Barcode',
+                      style: TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.w700,
                         fontSize: 13,
@@ -115,7 +122,7 @@ class _BarcodeScannerPanelState extends State<BarcodeScannerPanel> {
                       await _controller.toggleTorch();
                       setState(() => _torchOn = !_torchOn);
                     },
-                    tooltip: 'Flashlight',
+                    tooltip: 'Senter',
                   ),
                   IconButton(
                     icon: const Icon(Icons.close, color: Colors.white),
@@ -138,7 +145,7 @@ class _BarcodeScannerPanelState extends State<BarcodeScannerPanel> {
                       child: Padding(
                         padding: const EdgeInsets.all(16),
                         child: Text(
-                          'Kamera tidak dapat dibuka (${error.errorCode.name}). Pastikan izin kamera aktif.',
+                          'Kamera tidak dapat dibuka. Pastikan izin kamera sudah aktif.',
                           style: const TextStyle(color: Colors.redAccent, fontSize: 13),
                           textAlign: TextAlign.center,
                         ),
@@ -160,10 +167,10 @@ class _BarcodeScannerPanelState extends State<BarcodeScannerPanel> {
               ),
             ),
             const Padding(
-              padding: EdgeInsets.symmetric(vertical: 6),
+              padding: EdgeInsets.symmetric(vertical: 8),
               child: Text(
-                'EAN-13 • EAN-8 • UPC-A • CODE-128 • QR (Jeda anti-dobel 1,5 dtk)',
-                style: TextStyle(color: Colors.white60, fontSize: 11),
+                'Silakan scan barcode produk',
+                style: TextStyle(color: Colors.white70, fontSize: 12),
               ),
             ),
           ],

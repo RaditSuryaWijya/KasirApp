@@ -21,8 +21,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   void _snack(String msg, {Color? color}) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg), backgroundColor: color ?? const Color(0xFF0F172A)),
+      SnackBar(
+        content: Text(msg.replaceFirst('Exception: ', '')),
+        backgroundColor: color ?? const Color(0xFF0F172A),
+      ),
     );
+  }
+
+  String _formatDateTime(int ms) {
+    final dt = DateTime.fromMillisecondsSinceEpoch(ms);
+    String pad(int n) => n.toString().padLeft(2, '0');
+    return '${pad(dt.day)}/${pad(dt.month)}/${dt.year} ${pad(dt.hour)}:${pad(dt.minute)}';
   }
 
   Future<void> _pickBluetoothPrinter(StoreSettings current) async {
@@ -30,7 +39,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       final devices = await PrinterService.getPairedPrinters();
       if (!mounted) return;
       if (devices.isEmpty) {
-        _snack('Tidak ada printer Bluetooth ter-pair. Pair printer di Pengaturan Bluetooth HP dulu.');
+        _snack('Belum ada printer Bluetooth terhubung. Sambungkan printer di pengaturan Bluetooth HP terlebih dahulu.');
         return;
       }
       showModalBottomSheet<void>(
@@ -40,7 +49,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             shrinkWrap: true,
             padding: const EdgeInsets.all(16),
             children: [
-              const Text('Pilih Printer Thermal Bluetooth',
+              const Text('Pilih Printer Bluetooth',
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
               const SizedBox(height: 8),
               ...devices.map((d) => ListTile(
@@ -53,7 +62,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       );
                       invalidateDb(ref);
                       Navigator.pop(ctx);
-                      _snack('Printer default diset ke ${d.name}', color: const Color(0xFF059669));
+                      _snack('Printer dipilih: ${d.name}', color: const Color(0xFF059669));
                     },
                   )),
             ],
@@ -89,7 +98,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 const SizedBox(height: 8),
                 TextField(controller: phoneCtrl, decoration: const InputDecoration(labelText: 'Telepon / WA')),
                 const SizedBox(height: 8),
-                TextField(controller: footerCtrl, decoration: const InputDecoration(labelText: 'Footer Struk')),
+                TextField(controller: footerCtrl, decoration: const InputDecoration(labelText: 'Catatan Bawah Struk')),
                 const SizedBox(height: 8),
                 TextField(
                   controller: taxRateCtrl,
@@ -99,8 +108,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 const SizedBox(height: 10),
                 SegmentedButton<String>(
                   segments: const [
-                    ButtonSegment(value: 'exclusive', label: Text('PPN Exclusive')),
-                    ButtonSegment(value: 'inclusive', label: Text('PPN Inclusive')),
+                    ButtonSegment(value: 'exclusive', label: Text('Di Luar Harga')),
+                    ButtonSegment(value: 'inclusive', label: Text('Termasuk Harga')),
                   ],
                   selected: {taxMode},
                   onSelectionChanged: (v) => setS(() => taxMode = v.first),
@@ -159,14 +168,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 leading: const Icon(Icons.store, color: Color(0xFF059669)),
                 title: Text(settings.storeName, style: const TextStyle(fontWeight: FontWeight.bold)),
                 subtitle: Text(
-                  '${settings.taxName} ${settings.taxRate.toStringAsFixed(0)}% (${settings.taxMode}) • Thermal ${settings.receiptWidth}',
+                  '${settings.taxName} ${settings.taxRate.toStringAsFixed(0)}% (${settings.taxMode == 'inclusive' ? 'termasuk harga' : 'di luar harga'}) • Kertas ${settings.receiptWidth}',
                 ),
                 trailing: const Icon(Icons.edit),
                 onTap: () => _editStoreProfile(settings),
               ),
               SwitchListTile(
                 title: const Text('Izinkan Stok Negatif'),
-                subtitle: const Text('Kasir tetap bisa checkout meski stok tercatat 0'),
+                subtitle: const Text('Transaksi tetap bisa dilanjutkan meski stok 0'),
                 value: settings.allowNegativeStock,
                 onChanged: (v) async {
                   await AppDatabase.instance.saveSettings(settings.copyWith(allowNegativeStock: v));
@@ -182,11 +191,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         Card(
           child: ListTile(
             leading: const Icon(Icons.bluetooth, color: Colors.blue),
-            title: const Text('Printer Thermal Bluetooth (ESC/POS)'),
+            title: const Text('Printer Bluetooth'),
             subtitle: Text(
               settings.printerName != null
                   ? '${settings.printerName} (${settings.printerMac})'
-                  : 'Belum dipilih — ketuk untuk memilih printer ter-pair',
+                  : 'Belum dipilih — ketuk untuk memilih printer',
             ),
             trailing: FilledButton.tonal(
               onPressed: () => _pickBluetoothPrinter(settings),
@@ -200,13 +209,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         Card(
           child: ListTile(
             leading: const Icon(Icons.auto_awesome, color: Colors.amber),
-            title: const Text('Muat Data Demo Retail'),
-            subtitle: const Text('Contoh toko sepatu & apparel (varian ukuran/warna, barcode & non-barcode)'),
+            title: const Text('Muat Data Contoh'),
+            subtitle: const Text('Isi produk contoh untuk percobaan'),
             trailing: FilledButton.tonal(
               onPressed: () async {
                 await AppDatabase.instance.seedRetailDemo();
                 invalidateDb(ref);
-                _snack('Data demo Retail berhasil dimuat!', color: const Color(0xFF059669));
+                _snack('Data contoh berhasil dimuat!', color: const Color(0xFF059669));
               },
               child: const Text('Muat'),
             ),
@@ -227,7 +236,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'Backup Google Drive (appDataFolder) & Lokal',
+                        'Cadangkan Data',
                         style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
                       ),
                     ),
@@ -235,13 +244,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
                 const SizedBox(height: 4),
                 const Text(
-                  'Snapshot terkompresi GZIP disimpan di folder tersembunyi Google Drive pribadi — biaya server Rp0.',
+                  'Simpan cadangan data toko dengan aman di Google Drive atau di perangkat.',
                   style: TextStyle(fontSize: 12, color: Colors.black54),
                 ),
                 if (settings.lastBackupAt != null) ...[
                   const SizedBox(height: 6),
                   Text(
-                    'Backup terakhir: ${DateTime.fromMillisecondsSinceEpoch(settings.lastBackupAt!).toLocal()}',
+                    'Cadangan terakhir: ${_formatDateTime(settings.lastBackupAt!)}',
                     style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
                   ),
                 ],
@@ -257,11 +266,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           : () async {
                               setState(() => _busy = true);
                               try {
-                                final item = await _backupService.uploadBackup();
+                                await _backupService.uploadBackup();
                                 final list = await _backupService.listBackups();
                                 setState(() => _driveBackups = list);
                                 invalidateDb(ref);
-                                _snack('Backup "${item.name}" tersimpan di Google Drive!',
+                                _snack('Cadangan berhasil disimpan ke Google Drive!',
                                     color: const Color(0xFF059669));
                               } catch (e) {
                                 _snack(e.toString(), color: Colors.red.shade700);
@@ -270,7 +279,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                               }
                             },
                       icon: const Icon(Icons.cloud_upload),
-                      label: Text(_busy ? 'Memproses...' : 'Backup ke Drive'),
+                      label: Text(_busy ? 'Memproses...' : 'Simpan ke Drive'),
                     ),
                     OutlinedButton.icon(
                       onPressed: _busy
@@ -280,7 +289,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                               try {
                                 final list = await _backupService.listBackups();
                                 setState(() => _driveBackups = list);
-                                _snack('Ditemukan ${list.length} snapshot di Drive.');
+                                _snack('Ditemukan ${list.length} cadangan di Google Drive.');
                               } catch (e) {
                                 _snack(e.toString(), color: Colors.red.shade700);
                               } finally {
@@ -295,7 +304,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         await _backupService.exportLocalJsonBackup();
                       },
                       icon: const Icon(Icons.download),
-                      label: const Text('Export JSON'),
+                      label: const Text('Simpan ke Perangkat'),
                     ),
                     OutlinedButton.icon(
                       onPressed: () async {
@@ -303,7 +312,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           final ok = await _backupService.importLocalJsonBackup();
                           if (ok) {
                             invalidateDb(ref);
-                            _snack('Backup JSON berhasil dipulihkan!',
+                            _snack('Data berhasil dipulihkan!',
                                 color: const Color(0xFF059669));
                           }
                         } catch (e) {
@@ -311,7 +320,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         }
                       },
                       icon: const Icon(Icons.upload_file),
-                      label: const Text('Import JSON'),
+                      label: const Text('Pulihkan dari Perangkat'),
                     ),
                   ],
                 ),
@@ -331,7 +340,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                   try {
                                     await _backupService.restoreBackup(f.id);
                                     invalidateDb(ref);
-                                    _snack('Database berhasil dipulihkan dari Drive!',
+                                    _snack('Data berhasil dipulihkan dari Google Drive!',
                                         color: const Color(0xFF059669));
                                   } catch (e) {
                                     _snack(e.toString(), color: Colors.red.shade700);
