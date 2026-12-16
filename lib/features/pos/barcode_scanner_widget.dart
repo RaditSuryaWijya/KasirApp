@@ -134,7 +134,7 @@ class _BarcodeScannerPanelState extends State<BarcodeScannerPanel> {
                   MobileScanner(
                     controller: _controller,
                     onDetect: _handleDetect,
-                    errorBuilder: (context, error) => Center(
+                    errorBuilder: (context, error, _) => Center(
                       child: Padding(
                         padding: const EdgeInsets.all(16),
                         child: Text(
