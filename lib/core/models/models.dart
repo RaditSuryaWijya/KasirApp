@@ -47,7 +47,7 @@ class PaymentMethodConfig {
 
 const defaultPaymentMethods = <PaymentMethodConfig>[
   PaymentMethodConfig(id: 'cash', name: 'Tunai', type: 'cash', enabled: true),
-  PaymentMethodConfig(id: 'qris', name: 'QRIS Statis', type: 'qris', enabled: true),
+  PaymentMethodConfig(id: 'qris', name: 'QRIS', type: 'qris', enabled: true),
   PaymentMethodConfig(id: 'edc', name: 'Debit / EDC', type: 'edc', enabled: true),
   PaymentMethodConfig(id: 'transfer', name: 'Transfer Bank', type: 'transfer', enabled: true),
 ];
@@ -71,7 +71,7 @@ class StoreSettings {
 
   const StoreSettings({
     this.onboardingCompleted = false,
-    this.storeName = 'Toko Retail KasirLokal',
+    this.storeName = 'Toko Saya',
     this.storeAddress = 'Jl. Merdeka No. 10',
     this.storePhone = '081234567890',
     this.receiptFooter = 'Terima kasih telah berbelanja!',
@@ -150,7 +150,7 @@ class StoreSettings {
             .toList();
     return StoreSettings(
       onboardingCompleted: (m['onboarding_completed'] as int? ?? 0) == 1,
-      storeName: (m['store_name'] as String?) ?? 'Toko Retail KasirLokal',
+      storeName: (m['store_name'] as String?) ?? 'Toko Saya',
       storeAddress: (m['store_address'] as String?) ?? '',
       storePhone: (m['store_phone'] as String?) ?? '',
       receiptFooter: (m['receipt_footer'] as String?) ?? '',

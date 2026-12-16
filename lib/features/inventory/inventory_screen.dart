@@ -1,15 +1,40 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/db/app_database.dart';
-import '../../core/models/models.dart';
 import '../../core/providers/app_providers.dart';
 
-class InventoryScreen extends ConsumerWidget {
+class InventoryScreen extends ConsumerStatefulWidget {
   const InventoryScreen({super.key});
 
-  void _openAdjustDialog(
-    BuildContext context,
-    WidgetRef ref, {
+  @override
+  ConsumerState<InventoryScreen> createState() => _InventoryScreenState();
+}
+
+class _InventoryScreenState extends ConsumerState<InventoryScreen> {
+  final _searchCtrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  static String _movementLabel(String type) {
+    switch (type) {
+      case 'sale':
+        return 'Terjual';
+      case 'restock':
+        return 'Barang Masuk';
+      case 'opname':
+        return 'Penyesuaian';
+      case 'return_void':
+        return 'Pembatalan';
+      default:
+        return type;
+    }
+  }
+
+  void _openAdjustDialog({
     required String productId,
     String? variantId,
     required String productName,
@@ -35,7 +60,7 @@ class InventoryScreen extends ConsumerWidget {
               SegmentedButton<String>(
                 segments: const [
                   ButtonSegment(value: 'restock', label: Text('Barang Masuk (+)')),
-                  ButtonSegment(value: 'opname', label: Text('Stock Opname (=)')),
+                  ButtonSegment(value: 'opname', label: Text('Sesuaikan Stok')),
                 ],
                 selected: {mode},
                 onSelectionChanged: (v) {
@@ -50,7 +75,7 @@ class InventoryScreen extends ConsumerWidget {
                 controller: qtyCtrl,
                 keyboardType: TextInputType.number,
                 decoration: InputDecoration(
-                  labelText: mode == 'restock' ? 'Jumlah Tambah Stok' : 'Stok Fisik Aktual',
+                  labelText: mode == 'restock' ? 'Jumlah Tambah Stok' : 'Jumlah Stok Sekarang',
                 ),
               ),
               const SizedBox(height: 8),
@@ -87,10 +112,11 @@ class InventoryScreen extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final products = ref.watch(productsProvider).valueOrNull ?? const [];
     final variants = ref.watch(variantsProvider).valueOrNull ?? const [];
     final movements = ref.watch(stockMovementsProvider).valueOrNull ?? const [];
+    final query = _searchCtrl.text.trim().toLowerCase();
 
     final stockRows = <({
       String productId,
@@ -98,6 +124,7 @@ class InventoryScreen extends ConsumerWidget {
       String productName,
       String? variantName,
       String sku,
+      String? barcode,
       int stock,
       int threshold,
     })>[];
@@ -112,6 +139,7 @@ class InventoryScreen extends ConsumerWidget {
             productName: p.name,
             variantName: v.name,
             sku: v.sku,
+            barcode: v.barcode ?? p.barcode,
             stock: v.stockQty,
             threshold: v.lowStockThreshold,
           ));
@@ -123,6 +151,7 @@ class InventoryScreen extends ConsumerWidget {
           productName: p.name,
           variantName: null,
           sku: p.sku,
+          barcode: p.barcode,
           stock: p.stockQty,
           threshold: p.lowStockThreshold,
         ));
@@ -131,28 +160,72 @@ class InventoryScreen extends ConsumerWidget {
 
     stockRows.sort((a, b) => (a.stock - a.threshold).compareTo(b.stock - b.threshold));
 
+    final filteredRows = query.isEmpty
+        ? stockRows
+        : stockRows.where((r) {
+            return r.productName.toLowerCase().contains(query) ||
+                (r.variantName ?? '').toLowerCase().contains(query) ||
+                r.sku.toLowerCase().contains(query) ||
+                (r.barcode ?? '').toLowerCase().contains(query);
+          }).toList();
+
+    final filteredMovements = query.isEmpty
+        ? movements
+        : movements.where((m) {
+            return m.productName.toLowerCase().contains(query) ||
+                (m.variantName ?? '').toLowerCase().contains(query) ||
+                (m.note ?? '').toLowerCase().contains(query) ||
+                _movementLabel(m.type).toLowerCase().contains(query);
+          }).toList();
+
     return DefaultTabController(
       length: 2,
       child: Column(
         children: [
           const TabBar(
             tabs: [
-              Tab(text: 'Stok & Opname'),
-              Tab(text: 'Kartu Stok (Mutasi)'),
+              Tab(text: 'Daftar Stok'),
+              Tab(text: 'Riwayat Stok'),
             ],
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+            child: TextField(
+              controller: _searchCtrl,
+              decoration: InputDecoration(
+                prefixIcon: const Icon(Icons.search),
+                hintText: 'Cari nama produk, varian, atau barcode...',
+                suffixIcon: _searchCtrl.text.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.clear),
+                        onPressed: () {
+                          _searchCtrl.clear();
+                          setState(() {});
+                        },
+                      )
+                    : null,
+              ),
+              onChanged: (_) => setState(() {}),
+            ),
           ),
           Expanded(
             child: TabBarView(
               children: [
-                // Tab 1: Stock list + Restock/Opname
-                stockRows.isEmpty
-                    ? const Center(child: Text('Belum ada produk dengan pelacakan stok.'))
+                // Tab 1: Stock list + Restock/Adjust
+                filteredRows.isEmpty
+                    ? Center(
+                        child: Text(
+                          query.isEmpty
+                              ? 'Belum ada produk dengan pelacakan stok.'
+                              : 'Produk tidak ditemukan.',
+                        ),
+                      )
                     : ListView.separated(
                         padding: const EdgeInsets.all(12),
-                        itemCount: stockRows.length,
+                        itemCount: filteredRows.length,
                         separatorBuilder: (_, __) => const SizedBox(height: 6),
                         itemBuilder: (_, idx) {
-                          final row = stockRows[idx];
+                          final row = filteredRows[idx];
                           final low = row.stock <= row.threshold;
                           return Card(
                             color: low ? Colors.amber.shade50 : null,
@@ -163,7 +236,7 @@ class InventoryScreen extends ConsumerWidget {
                                     : row.productName,
                                 style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                               ),
-                              subtitle: Text('SKU: ${row.sku} • Batas min: ${row.threshold}'),
+                              subtitle: Text('${row.sku} • Batas min: ${row.threshold}'),
                               trailing: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
@@ -184,8 +257,6 @@ class InventoryScreen extends ConsumerWidget {
                                   const SizedBox(width: 6),
                                   FilledButton.tonal(
                                     onPressed: () => _openAdjustDialog(
-                                      context,
-                                      ref,
                                       productId: row.productId,
                                       variantId: row.variantId,
                                       productName: row.productName,
@@ -201,15 +272,21 @@ class InventoryScreen extends ConsumerWidget {
                         },
                       ),
 
-                // Tab 2: Stock Movements Audit Log
-                movements.isEmpty
-                    ? const Center(child: Text('Belum ada riwayat mutasi stok.'))
+                // Tab 2: Stock Movements Log
+                filteredMovements.isEmpty
+                    ? Center(
+                        child: Text(
+                          query.isEmpty
+                              ? 'Belum ada riwayat perubahan stok.'
+                              : 'Riwayat stok tidak ditemukan.',
+                        ),
+                      )
                     : ListView.separated(
                         padding: const EdgeInsets.all(12),
-                        itemCount: movements.length,
+                        itemCount: filteredMovements.length,
                         separatorBuilder: (_, __) => const SizedBox(height: 6),
                         itemBuilder: (_, idx) {
-                          final m = movements[idx];
+                          final m = filteredMovements[idx];
                           final dt = DateTime.fromMillisecondsSinceEpoch(m.createdAt);
                           final positive = m.qtyDelta >= 0;
                           return Card(
@@ -233,7 +310,7 @@ class InventoryScreen extends ConsumerWidget {
                                 style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                               ),
                               subtitle: Text(
-                                '${m.type.toUpperCase()} • Sisa: ${m.stockAfter} • '
+                                '${_movementLabel(m.type)} • Sisa: ${m.stockAfter} • '
                                 '${dt.day}/${dt.month} ${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}'
                                 '${m.note != null ? ' • ${m.note}' : ''}',
                                 style: const TextStyle(fontSize: 11),

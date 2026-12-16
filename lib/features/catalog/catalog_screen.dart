@@ -4,8 +4,10 @@ import '../../core/db/app_database.dart';
 import '../../core/engine/pos_calculator.dart';
 import '../../core/models/models.dart';
 import '../../core/providers/app_providers.dart';
+import '../../core/services/barcode_lookup_service.dart';
 import '../../core/services/printer_service.dart';
 import '../pos/barcode_scanner_widget.dart';
+import 'rapid_scan_screen.dart';
 
 class CatalogScreen extends ConsumerStatefulWidget {
   const CatalogScreen({super.key});
@@ -30,7 +32,7 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setS) => AlertDialog(
-          title: const Text('Cetak Label Barcode (Code-128)'),
+          title: const Text('Cetak Label Barcode'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -45,7 +47,7 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
               SegmentedButton<bool>(
                 segments: const [
                   ButtonSegment(value: true, label: Text('Stiker 33×15mm')),
-                  ButtonSegment(value: false, label: Text('Grid A4')),
+                  ButtonSegment(value: false, label: Text('Kertas A4')),
                 ],
                 selected: {thermal33x15},
                 onSelectionChanged: (v) => setS(() => thermal33x15 = v.first),
@@ -75,7 +77,7 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
                 );
               },
               icon: const Icon(Icons.print),
-              label: const Text('Cetak PDF'),
+              label: const Text('Cetak Label'),
             ),
           ],
         ),
@@ -121,7 +123,7 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    existing == null ? 'Tambah Produk Retail' : 'Edit Produk',
+                    existing == null ? 'Tambah Produk' : 'Edit Produk',
                     style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 12),
@@ -154,7 +156,7 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
                         child: TextField(
                           controller: costCtrl,
                           keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(labelText: 'Harga Modal / HPP'),
+                          decoration: const InputDecoration(labelText: 'Harga Modal'),
                         ),
                       ),
                     ],
@@ -165,7 +167,7 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
                       Expanded(
                         child: TextField(
                           controller: skuCtrl,
-                          decoration: const InputDecoration(labelText: 'SKU (Auto)'),
+                          decoration: const InputDecoration(labelText: 'Kode Produk'),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -178,7 +180,19 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
                               icon: const Icon(Icons.qr_code_scanner),
                               onPressed: () => showBarcodeScannerModal(
                                 ctx,
-                                onCodeDetected: (code) => barcodeCtrl.text = code,
+                                onCodeDetected: (code) {
+                                  barcodeCtrl.text = code;
+                                  if (nameCtrl.text.trim().isEmpty) {
+                                    BarcodeLookupService.lookup(code).then((found) {
+                                      if (ctx.mounted &&
+                                          found != null &&
+                                          found.isNotEmpty &&
+                                          nameCtrl.text.trim().isEmpty) {
+                                        nameCtrl.text = found;
+                                      }
+                                    });
+                                  }
+                                },
                               ),
                             ),
                           ),
@@ -190,13 +204,13 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: const Text('Sematkan ke Tab Favorit'),
-                    subtitle: const Text('Akses 1-tap untuk barang non-barcode'),
+                    subtitle: const Text('Tampil di tab Favorit agar cepat dipilih'),
                     value: isPinned,
                     onChanged: (v) => setModal(() => isPinned = v),
                   ),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Produk Multi-Varian (Matriks Ukuran × Warna)'),
+                    title: const Text('Produk Punya Varian (Ukuran / Warna)'),
                     value: hasVariants,
                     onChanged: (v) => setModal(() => hasVariants = v),
                   ),
@@ -235,7 +249,7 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
                               Expanded(
                                 child: TextField(
                                   controller: axis1NameCtrl,
-                                  decoration: const InputDecoration(labelText: 'Atribut 1'),
+                                  decoration: const InputDecoration(labelText: 'Pilihan 1'),
                                 ),
                               ),
                               const SizedBox(width: 8),
@@ -243,7 +257,7 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
                                 flex: 2,
                                 child: TextField(
                                   controller: axis1ValCtrl,
-                                  decoration: const InputDecoration(labelText: 'Nilai (pisah koma)'),
+                                  decoration: const InputDecoration(labelText: 'Daftar pilihan (pisah koma)'),
                                 ),
                               ),
                             ],
@@ -254,7 +268,7 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
                               Expanded(
                                 child: TextField(
                                   controller: axis2NameCtrl,
-                                  decoration: const InputDecoration(labelText: 'Atribut 2'),
+                                  decoration: const InputDecoration(labelText: 'Pilihan 2'),
                                 ),
                               ),
                               const SizedBox(width: 8),
@@ -262,7 +276,7 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
                                 flex: 2,
                                 child: TextField(
                                   controller: axis2ValCtrl,
-                                  decoration: const InputDecoration(labelText: 'Nilai (pisah koma)'),
+                                  decoration: const InputDecoration(labelText: 'Daftar pilihan (pisah koma)'),
                                 ),
                               ),
                             ],
@@ -285,7 +299,7 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
                               setModal(() => variants = generated);
                             },
                             icon: const Icon(Icons.auto_fix_high),
-                            label: Text('Generate Matriks (${variants.length} varian)'),
+                            label: Text('Buat Daftar Varian (${variants.length})'),
                           ),
                           if (variants.isNotEmpty) ...[
                             const SizedBox(height: 8),
@@ -439,20 +453,29 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
         padding: const EdgeInsets.all(12),
         child: Column(
           children: [
+            TextField(
+              decoration: const InputDecoration(
+                prefixIcon: Icon(Icons.search),
+                hintText: 'Cari nama produk atau barcode...',
+              ),
+              onChanged: (v) => setState(() => _search = v),
+            ),
+            const SizedBox(height: 8),
             Row(
               children: [
                 Expanded(
-                  child: TextField(
-                    decoration: const InputDecoration(
-                      prefixIcon: Icon(Icons.search),
-                      hintText: 'Cari produk, SKU, atau barcode...',
+                  child: FilledButton.tonalIcon(
+                    style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(builder: (_) => const RapidScanScreen()),
                     ),
-                    onChanged: (v) => setState(() => _search = v),
+                    icon: const Icon(Icons.qr_code_scanner, size: 18),
+                    label: const Text('Scan Massal'),
                   ),
                 ),
                 const SizedBox(width: 8),
                 OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
                   onPressed: () => _openAddCategoryDialog(categories.length + 1),
                   icon: const Icon(Icons.create_new_folder_outlined, size: 18),
                   label: const Text('Kategori'),
@@ -486,7 +509,7 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
                                               style: const TextStyle(
                                                   fontWeight: FontWeight.bold, fontSize: 15)),
                                           Text(
-                                            'SKU: ${p.sku}${p.barcode != null ? ' • ${p.barcode}' : ' • Non-Barcode'}',
+                                            '${p.sku}${p.barcode != null ? ' • ${p.barcode}' : ''}',
                                             style: const TextStyle(
                                                 fontFamily: 'monospace',
                                                 fontSize: 11,
@@ -524,7 +547,7 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
                                     ),
                                     if (p.costPrice > 0)
                                       Chip(
-                                        label: Text('HPP ${formatRupiah(p.costPrice, symbol: sym)}',
+                                        label: Text('Modal ${formatRupiah(p.costPrice, symbol: sym)}',
                                             style: const TextStyle(fontSize: 11)),
                                         visualDensity: VisualDensity.compact,
                                       ),

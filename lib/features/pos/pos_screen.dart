@@ -5,6 +5,7 @@ import '../../core/db/app_database.dart';
 import '../../core/engine/pos_calculator.dart';
 import '../../core/models/models.dart';
 import '../../core/providers/app_providers.dart';
+import '../../core/services/barcode_lookup_service.dart';
 import '../../core/services/printer_service.dart';
 import 'barcode_scanner_widget.dart';
 
@@ -19,6 +20,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
   final _searchCtrl = TextEditingController();
   String _selectedCat = 'all';
   bool _dockedScanner = false;
+  bool _quickAddOpen = false;
 
   @override
   void dispose() {
@@ -41,6 +43,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
     String rawCode,
     List<Product> products,
     List<ProductVariant> variants,
+    List<Category> categories,
     StoreSettings settings,
   ) {
     final code = rawCode.trim().toLowerCase();
@@ -81,7 +84,214 @@ class _PosScreenState extends ConsumerState<PosScreen> {
       }
     }
 
-    _showSnack('Barcode "$rawCode" tidak ditemukan di katalog.', color: Colors.red.shade700);
+    // 3. Not found — open quick add sheet so cashier can register & sell immediately
+    _showQuickAddProductSheet(rawCode.trim(), categories, products.length + 1);
+  }
+
+  Future<void> _showQuickAddProductSheet(
+    String barcode,
+    List<Category> categories,
+    int nextSeq,
+  ) async {
+    if (_quickAddOpen || !mounted) return;
+    setState(() => _quickAddOpen = true);
+
+    final nameCtrl = TextEditingController();
+    final priceCtrl = TextEditingController();
+    final stockCtrl = TextEditingController(text: '10');
+    var catId = categories.isNotEmpty ? categories.first.id : 'uncategorized';
+    var lookingUp = true;
+    var autoFilled = false;
+    var lookupStarted = false;
+    String? errorText;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModal) {
+          if (!lookupStarted) {
+            lookupStarted = true;
+            BarcodeLookupService.lookup(barcode).then((found) {
+              if (!ctx.mounted) return;
+              setModal(() {
+                lookingUp = false;
+                if (found != null && found.isNotEmpty && nameCtrl.text.trim().isEmpty) {
+                  nameCtrl.text = found;
+                  autoFilled = true;
+                }
+              });
+            });
+          }
+
+          return SafeArea(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                16,
+                16,
+                16,
+                16 + MediaQuery.of(ctx).viewInsets.bottom,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(Icons.add_box_outlined, color: Color(0xFF059669)),
+                        const SizedBox(width: 8),
+                        const Expanded(
+                          child: Text(
+                            'Produk Belum Terdaftar',
+                            style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: Colors.grey.shade200,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            barcode,
+                            style: const TextStyle(fontFamily: 'monospace', fontSize: 11),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    if (lookingUp)
+                      const Row(
+                        children: [
+                          SizedBox(
+                            width: 12,
+                            height: 12,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                          SizedBox(width: 8),
+                          Text(
+                            'Mencari info produk...',
+                            style: TextStyle(fontSize: 12, color: Colors.black54),
+                          ),
+                        ],
+                      )
+                    else if (autoFilled)
+                      const Row(
+                        children: [
+                          Icon(Icons.check_circle, size: 14, color: Color(0xFF059669)),
+                          SizedBox(width: 6),
+                          Text(
+                            'Nama produk diisi otomatis',
+                            style: TextStyle(fontSize: 12, color: Color(0xFF047857)),
+                          ),
+                        ],
+                      ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: nameCtrl,
+                      textCapitalization: TextCapitalization.words,
+                      decoration: const InputDecoration(labelText: 'Nama Produk *'),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          flex: 2,
+                          child: TextField(
+                            controller: priceCtrl,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(labelText: 'Harga Jual (Rp) *'),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: TextField(
+                            controller: stockCtrl,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(labelText: 'Stok Awal'),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (categories.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      DropdownButtonFormField<String>(
+                        value: categories.any((c) => c.id == catId) ? catId : categories.first.id,
+                        decoration: const InputDecoration(labelText: 'Kategori'),
+                        items: categories
+                            .map((c) => DropdownMenuItem(value: c.id, child: Text(c.name)))
+                            .toList(),
+                        onChanged: (v) => setModal(() => catId = v ?? catId),
+                      ),
+                    ],
+                    if (errorText != null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        errorText!,
+                        style: TextStyle(color: Colors.red.shade700, fontSize: 12),
+                      ),
+                    ],
+                    const SizedBox(height: 14),
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(48),
+                        backgroundColor: const Color(0xFF059669),
+                      ),
+                      onPressed: () async {
+                        final name = nameCtrl.text.trim();
+                        final price = int.tryParse(priceCtrl.text.trim()) ?? 0;
+                        final stock = (int.tryParse(stockCtrl.text.trim()) ?? 10).clamp(0, 1 << 20);
+                        if (name.isEmpty || price <= 0) {
+                          setModal(() => errorText = 'Isi nama produk dan harga jual terlebih dahulu.');
+                          return;
+                        }
+
+                        final now = DateTime.now().millisecondsSinceEpoch;
+                        final prod = Product(
+                          id: genId('prd'),
+                          categoryId: catId,
+                          name: name,
+                          sku: generateSku('PRD', nextSeq),
+                          barcode: barcode,
+                          basePrice: price,
+                          stockQty: stock,
+                          createdAt: now,
+                          updatedAt: now,
+                        );
+
+                        await AppDatabase.instance.saveProductWithVariants(prod, const []);
+                        ref.read(cartProvider.notifier).addItem(
+                              CartItem(
+                                lineId: genId('ln'),
+                                productId: prod.id,
+                                name: prod.name,
+                                sku: prod.sku,
+                                unitPrice: prod.basePrice,
+                                costPrice: prod.costPrice,
+                              ),
+                            );
+                        invalidateDb(ref);
+                        if (ctx.mounted) Navigator.pop(ctx);
+                        _showSnack('+1 ${prod.name} (tersimpan ke katalog)',
+                            color: const Color(0xFF059669));
+                      },
+                      icon: const Icon(Icons.add_shopping_cart),
+                      label: const Text('Simpan & Masuk Keranjang'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+
+    nameCtrl.dispose();
+    priceCtrl.dispose();
+    stockCtrl.dispose();
+    if (mounted) setState(() => _quickAddOpen = false);
   }
 
   void _onProductTap(
@@ -129,7 +339,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
             children: [
               Text(product.name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
               const SizedBox(height: 4),
-              const Text('Pilih varian (stok real-time):', style: TextStyle(color: Colors.black54)),
+              const Text('Pilih varian:', style: TextStyle(color: Colors.black54)),
               const SizedBox(height: 12),
               Wrap(
                 spacing: 8,
@@ -211,7 +421,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Item Kustom / Harga Bebas'),
+        title: const Text('Tambah Barang Manual'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -519,7 +729,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                           });
                         },
                         icon: const Icon(Icons.add),
-                        label: const Text('Split Payment (Gabung 2 Metode)'),
+                        label: const Text('Gabung Metode Bayar'),
                       ),
                     const SizedBox(height: 12),
                     FilledButton.icon(
@@ -635,11 +845,11 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                             await PrinterService.printThermalReceipt(tx, settings);
                             _showSnack('Struk terkirim ke printer Bluetooth!', color: const Color(0xFF059669));
                           } catch (e) {
-                            _showSnack(e.toString(), color: Colors.red.shade700);
+                            _showSnack(e.toString().replaceFirst('Exception: ', ''), color: Colors.red.shade700);
                           }
                         },
                         icon: const Icon(Icons.print),
-                        label: Text('Cetak ${settings.receiptWidth}'),
+                        label: const Text('Cetak Struk'),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -687,7 +897,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
             TextButton.icon(
               onPressed: _showCustomItemDialog,
               icon: const Icon(Icons.add_circle_outline, size: 18),
-              label: const Text('Kustom'),
+              label: const Text('Manual'),
             ),
             if (cart.items.isNotEmpty)
               IconButton(
@@ -866,8 +1076,10 @@ class _PosScreenState extends ConsumerState<PosScreen> {
         if (_dockedScanner) ...[
           BarcodeScannerPanel(
             docked: true,
+            paused: _quickAddOpen,
             onClose: () => setState(() => _dockedScanner = false),
-            onCodeDetected: (code) => _handleBarcodeInput(code, products, variants, settings),
+            onCodeDetected: (code) =>
+                _handleBarcodeInput(code, products, variants, categories, settings),
           ),
           const SizedBox(height: 8),
         ],
@@ -879,7 +1091,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                 controller: _searchCtrl,
                 decoration: InputDecoration(
                   prefixIcon: const Icon(Icons.search),
-                  hintText: 'Cari nama, SKU, barcode / scan HID...',
+                  hintText: 'Cari nama produk atau barcode...',
                   suffixIcon: _searchCtrl.text.isNotEmpty
                       ? IconButton(
                           icon: const Icon(Icons.clear),
@@ -892,7 +1104,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                 ),
                 onChanged: (_) => setState(() {}),
                 onSubmitted: (val) {
-                  _handleBarcodeInput(val, products, variants, settings);
+                  _handleBarcodeInput(val, products, variants, categories, settings);
                   _searchCtrl.clear();
                   setState(() {});
                 },
@@ -901,18 +1113,8 @@ class _PosScreenState extends ConsumerState<PosScreen> {
             const SizedBox(width: 6),
             IconButton.filled(
               style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
-              icon: const Icon(Icons.qr_code_scanner),
-              tooltip: 'Scan Pop-up',
-              onPressed: () => showBarcodeScannerModal(
-                context,
-                onCodeDetected: (code) => _handleBarcodeInput(code, products, variants, settings),
-              ),
-            ),
-            const SizedBox(width: 4),
-            IconButton.outlined(
-              style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
-              icon: Icon(_dockedScanner ? Icons.videocam_off : Icons.dock),
-              tooltip: 'Mode Scan Kontinu (Dock Atas)',
+              icon: Icon(_dockedScanner ? Icons.videocam_off : Icons.qr_code_scanner),
+              tooltip: 'Scan Barcode',
               onPressed: () => setState(() => _dockedScanner = !_dockedScanner),
             ),
             const SizedBox(width: 4),
@@ -967,7 +1169,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
         Expanded(
           child: filtered.isEmpty
               ? const Center(
-                  child: Text('Belum ada produk. Tambah di Katalog atau muat Data Demo di Pengaturan.'),
+                  child: Text('Belum ada produk. Tambah di Katalog atau muat Data Contoh di Setelan.'),
                 )
               : GridView.builder(
                   padding: EdgeInsets.only(bottom: isTablet ? 12 : 88),
@@ -1052,7 +1254,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                                     borderRadius: BorderRadius.circular(6),
                                   ),
                                   child: Text(
-                                    p.hasVariants ? 'Var • ${p.stockQty}' : 'Stok ${p.stockQty}',
+                                    p.hasVariants ? 'Varian • ${p.stockQty}' : 'Stok ${p.stockQty}',
                                     style: TextStyle(
                                       fontSize: 10,
                                       fontWeight: FontWeight.bold,
@@ -1161,7 +1363,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                   ),
                   const Row(
                     children: [
-                      Text('Checkout',
+                      Text('Bayar',
                           style: TextStyle(
                               color: Color(0xFF6EE7B7), fontWeight: FontWeight.bold)),
                       Icon(Icons.keyboard_arrow_up, color: Color(0xFF6EE7B7)),

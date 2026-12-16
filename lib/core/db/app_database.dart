@@ -509,7 +509,7 @@ class AppDatabase {
             type: 'return_void',
             qtyDelta: item.qty,
             stockAfter: afterStock,
-            note: 'Void ${tx.invoiceNo}',
+            note: 'Batal ${tx.invoiceNo}',
             refId: tx.invoiceNo,
             createdAt: now,
           ).toDbMap(),

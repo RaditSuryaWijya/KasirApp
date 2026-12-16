@@ -20,7 +20,7 @@ class KasirRetailApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'KasirRetail POS',
+      title: 'KasirRetail',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
@@ -97,7 +97,7 @@ class _PosShellState extends ConsumerState<PosShell> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const Text(
-                  'Aplikasi POS Retail 100% Offline-First. Semua data tersimpan lokal di perangkat & bisa di-backup ke Google Drive.',
+                  'Semua data toko tersimpan aman di perangkat dan bisa dicadangkan ke Google Drive.',
                   style: TextStyle(fontSize: 13),
                 ),
                 const SizedBox(height: 12),
@@ -113,8 +113,8 @@ class _PosShellState extends ConsumerState<PosShell> {
                   contentPadding: EdgeInsets.zero,
                   value: loadDemo,
                   onChanged: (v) => setS(() => loadDemo = v ?? true),
-                  title: const Text('Muat Produk Demo Retail', style: TextStyle(fontSize: 13)),
-                  subtitle: const Text('Sepatu, kaos varian ukuran/warna & aksesoris'),
+                  title: const Text('Muat Produk Contoh', style: TextStyle(fontSize: 13)),
+                  subtitle: const Text('Sepatu, kaos, dan aksesoris untuk percobaan'),
                 ),
               ],
             ),
@@ -168,12 +168,9 @@ class _PosShellState extends ConsumerState<PosShell> {
       appBar: AppBar(
         backgroundColor: const Color(0xFF0F172A),
         foregroundColor: Colors.white,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(settings.storeName, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-            const Text('KasirRetail • Offline-First', style: TextStyle(fontSize: 11, color: Colors.white60)),
-          ],
+        title: Text(
+          settings.storeName,
+          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
         ),
         actions: [
           Padding(
